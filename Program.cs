@@ -1,44 +1,49 @@
+using System.Text.Json.Serialization;
 using CampusCrew.Persistence;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi.Models;
 
-// Create the application's configuration, logging, and dependency injection container.
 var builder = WebApplication.CreateBuilder(args);
 
-// Register MVC controllers so HTTP requests can be handled by classes like ProjectsController.
-builder.Services.AddControllers();
+// Use readable enum names in JSON and reject numeric values outside the published contract.
+builder.Services.AddControllers().AddJsonOptions(options =>
+    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 builder.Services.AddProblemDetails();
-// These two registrations make the API discoverable and interactive through Swagger in development.
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiInfo
+{
+    Title = "CampusCrew development API",
+    Version = "v1",
+    Description = "Unauthenticated learning API. IDs are development inputs. Anyone with access can read, change or delete data. Use fictional profiles locally."
+}));
 
-// Read the named connection string from appsettings.json (or an environment-specific override).
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-
-// Register the database context with SQL Server. ASP.NET Core creates it when a controller needs it.
 builder.Services.AddDbContext<CampusCrewDbContext>(options => options.UseSqlServer(connectionString));
 
-// Finish configuring services and create the HTTP request pipeline.
 var app = builder.Build();
 
-// Log unexpected failures on the server and return a generic error to the client.
-app.UseExceptionHandler();
+// The middleware logs failures. Never send SQL messages or stack traces to API clients.
+// Two simultaneous writes can pass the same pre-check before a constraint rejects one.
+app.UseExceptionHandler(handler => handler.Run(async context =>
+{
+    var error = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    var conflict = error is DbUpdateConcurrencyException ||
+        error?.GetBaseException() is SqlException { Number: 2601 or 2627 or 547 or 1205 };
+
+    var problem = conflict
+        ? Results.Problem(statusCode: 409, title: "Data conflict. Refresh the affected records and retry.")
+        : Results.Problem(statusCode: 500, title: "An unexpected server error occurred.");
+    await problem.ExecuteAsync(context);
+}));
 
 if (app.Environment.IsDevelopment())
 {
-    // Swagger is enabled only during development, so you can explore API endpoints in a browser.
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-// Redirect plain HTTP requests to HTTPS when HTTPS is configured.
 app.UseHttpsRedirection();
-
-// Add the authorization middleware. Endpoints still need authorization policies or attributes to require login.
-app.UseAuthorization();
-
-// Connect controller routes (for example, /api/projects) to the request pipeline.
 app.MapControllers();
-
-// Start listening for incoming HTTP requests.
 app.Run();
-

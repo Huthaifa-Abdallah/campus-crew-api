@@ -41,9 +41,14 @@ namespace CampusCrew.Migrations
                     b.Property<int>("OwnerId")
                         .HasColumnType("int");
 
+                    b.Property<string>("PictureUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("TeamSize")
                         .HasColumnType("int");
@@ -58,7 +63,442 @@ namespace CampusCrew.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Projects");
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("Status", "Id");
+
+                    b.ToTable("Projects", t =>
+                        {
+                            t.HasCheckConstraint("CK_Projects_Status", "[Status] IN ('OPEN','INPROGRESS','COMPLETED','CANCELLED')");
+
+                            t.HasCheckConstraint("CK_Projects_TeamSize", "[TeamSize] BETWEEN 2 AND 10");
+
+                            t.HasCheckConstraint("CK_Projects_Title", "LEN(LTRIM([Title])) >= 3");
+                        });
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.ProjectSkill", b =>
+                {
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SkillId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SkillCategory")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("ProjectId", "SkillId");
+
+                    b.HasIndex("SkillId");
+
+                    b.ToTable("ProjectSkills", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProjectSkills_Category", "[SkillCategory] IN ('Recommended','NiceToHave')");
+                        });
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.Skill", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Skills");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.Student", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Bio")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Major")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("University")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.ToTable("Students");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.StudentSkill", b =>
+                {
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SkillId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ProficiencyLevel")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("StudentId", "SkillId");
+
+                    b.HasIndex("SkillId");
+
+                    b.ToTable("StudentSkills");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.Team", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId")
+                        .IsUnique();
+
+                    b.ToTable("Teams");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.TeamMember", b =>
+                {
+                    b.Property<int>("TeamId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("JoinedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("TeamId", "StudentId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("TeamId")
+                        .IsUnique()
+                        .HasFilter("[Role] = 'Owner'");
+
+                    b.ToTable("TeamMembers", t =>
+                        {
+                            t.HasCheckConstraint("CK_TeamMembers_Role", "[Role] IN ('Owner','Member')");
+                        });
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.TeamRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("TeamId", "StudentId")
+                        .IsUnique()
+                        .HasFilter("[Status] IN ('Pending','Accepted')");
+
+                    b.ToTable("TeamRequests", t =>
+                        {
+                            t.HasCheckConstraint("CK_TeamRequests_Review", "([Status] = 'Pending' AND [ReviewedAt] IS NULL) OR ([Status] IN ('Accepted','Rejected') AND [ReviewedAt] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.TeamTask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AssignedToStudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTimeOffset?>("DueDate")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedToStudentId");
+
+                    b.HasIndex("TeamId", "AssignedToStudentId");
+
+                    b.ToTable("Tasks", t =>
+                        {
+                            t.HasCheckConstraint("CK_Tasks_Status", "[Status] IN ('Todo','InProgress','Completed')");
+                        });
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.Project", b =>
+                {
+                    b.HasOne("CampusCrew.Models.Student", "Owner")
+                        .WithMany("OwnedProjects")
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.ProjectSkill", b =>
+                {
+                    b.HasOne("CampusCrew.Models.Project", "Project")
+                        .WithMany("Skills")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CampusCrew.Models.Skill", "Skill")
+                        .WithMany("Projects")
+                        .HasForeignKey("SkillId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Project");
+
+                    b.Navigation("Skill");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.StudentSkill", b =>
+                {
+                    b.HasOne("CampusCrew.Models.Skill", "Skill")
+                        .WithMany("Students")
+                        .HasForeignKey("SkillId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CampusCrew.Models.Student", "Student")
+                        .WithMany("Skills")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Skill");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.Team", b =>
+                {
+                    b.HasOne("CampusCrew.Models.Project", "Project")
+                        .WithOne("Team")
+                        .HasForeignKey("CampusCrew.Models.Team", "ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.TeamMember", b =>
+                {
+                    b.HasOne("CampusCrew.Models.Student", "Student")
+                        .WithMany("Memberships")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CampusCrew.Models.Team", "Team")
+                        .WithMany("Members")
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.TeamRequest", b =>
+                {
+                    b.HasOne("CampusCrew.Models.Student", "Student")
+                        .WithMany("Requests")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CampusCrew.Models.Team", "Team")
+                        .WithMany("Requests")
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.TeamTask", b =>
+                {
+                    b.HasOne("CampusCrew.Models.Student", "AssignedToStudent")
+                        .WithMany("AssignedTasks")
+                        .HasForeignKey("AssignedToStudentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CampusCrew.Models.Team", "Team")
+                        .WithMany("Tasks")
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CampusCrew.Models.TeamMember", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId", "AssignedToStudentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("AssignedToStudent");
+
+                    b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.Project", b =>
+                {
+                    b.Navigation("Skills");
+
+                    b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.Skill", b =>
+                {
+                    b.Navigation("Projects");
+
+                    b.Navigation("Students");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.Student", b =>
+                {
+                    b.Navigation("AssignedTasks");
+
+                    b.Navigation("Memberships");
+
+                    b.Navigation("OwnedProjects");
+
+                    b.Navigation("Requests");
+
+                    b.Navigation("Skills");
+                });
+
+            modelBuilder.Entity("CampusCrew.Models.Team", b =>
+                {
+                    b.Navigation("Members");
+
+                    b.Navigation("Requests");
+
+                    b.Navigation("Tasks");
                 });
 #pragma warning restore 612, 618
         }

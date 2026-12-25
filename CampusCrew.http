@@ -1,6 +1,91 @@
-@CampusCrew_HostAddress = http://localhost:5070
+@host = http://localhost:5070
 
-GET {{CampusCrew_HostAddress}}/weatherforecast/
+### Open the API description
+GET {{host}}/swagger/v1/swagger.json
+
+### Browse without writing data
+GET {{host}}/api/projects?status=Open&page=1&pageSize=10
 Accept: application/json
 
+### Run the following in order, once each, using fresh fictional email addresses.
+# @name owner
+POST {{host}}/api/students
+Content-Type: application/json
+
+{
+  "fullName": "Maya Demo",
+  "email": "maya.http@example.invalid"
+}
+
 ###
+# @name applicant
+POST {{host}}/api/students
+Content-Type: application/json
+
+{
+  "fullName": "Sam Demo",
+  "email": "sam.http@example.invalid"
+}
+
+###
+# @name skill
+POST {{host}}/api/skills
+Content-Type: application/json
+
+{ "name": "Room search demo" }
+
+###
+PUT {{host}}/api/students/{{applicant.response.body.$.id}}/skills
+Content-Type: application/json
+
+{ "skills": [ { "skillId": {{skill.response.body.$.id}}, "proficiencyLevel": "Intermediate" } ] }
+
+###
+# @name project
+POST {{host}}/api/projects
+Content-Type: application/json
+
+{
+  "projectName": "Study Room Finder",
+  "projectDescription": "Find a free room.",
+  "ownerId": {{owner.response.body.$.id}},
+  "teamSize": 2
+}
+
+###
+PUT {{host}}/api/projects/{{project.response.body.$.id}}/skills
+Content-Type: application/json
+
+{ "skills": [ { "skillId": {{skill.response.body.$.id}}, "skillCategory": "Recommended" } ] }
+
+###
+GET {{host}}/api/projects?search=Room&skillId={{skill.response.body.$.id}}
+
+###
+# @name application
+POST {{host}}/api/teams/{{project.response.body.$.teamId}}/requests
+Content-Type: application/json
+
+{ "studentId": {{applicant.response.body.$.id}}, "message": "I can design the search." }
+
+###
+PUT {{host}}/api/team-requests/{{application.response.body.$.id}}/accept
+
+###
+GET {{host}}/api/teams/{{project.response.body.$.teamId}}/members
+
+###
+# @name workItem
+POST {{host}}/api/teams/{{project.response.body.$.teamId}}/tasks
+Content-Type: application/json
+
+{ "title": "Design room search", "assignedToStudentId": {{applicant.response.body.$.id}} }
+
+###
+PUT {{host}}/api/tasks/{{workItem.response.body.$.id}}/status
+Content-Type: application/json
+
+{ "status": "Completed" }
+
+###
+GET {{host}}/api/teams/{{project.response.body.$.teamId}}/tasks

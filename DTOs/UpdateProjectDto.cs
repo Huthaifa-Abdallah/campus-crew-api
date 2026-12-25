@@ -18,6 +18,8 @@ public sealed class UpdateProjectDto
     [Required, StringLength(2000)]
     public string Description { get; init; } = string.Empty;
 
-    [Range(2, 10)]
+    [Required, Range(2, 10)]
     public int TeamSize { get; init; }
+
+    [Url, MaxLength(2048)] public string? PictureUrl { get; init; }
 }
